@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+*.cif
+*.pdb
+!tests/fixtures/*.cif
+!tests/fixtures/*.pdb
+uv.lock.tmp
+.DS_Store

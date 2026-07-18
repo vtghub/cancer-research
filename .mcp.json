@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mcp-native-core": {
+      "command": "/home/user/mcp-native-core/target/release/mcp-native-core",
+      "args": [],
+      "env": {}
+    }
+  }
+}

@@ -1,0 +1,9 @@
+# Weights for scoring.composite.CompositeSignalScorer's weighted sum. Edit here to
+# retune without touching code. Weights need not sum to 1.0 (the scorer normalizes
+# over whichever sub-signals were actually computed for a given entity).
+weights:
+  clinical_significance_signal: 0.40
+  structural_disruption_signal: 0.35
+  association_strength_signal: 0.25
+  # literature_signal: 0.15  # Phase 2 -- enable once a PubTator3 connector/extractor
+  #                            producing this feature is implemented (see docs/ROADMAP.md).

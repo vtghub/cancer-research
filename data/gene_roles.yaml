@@ -1,0 +1,29 @@
+# Curated tumor-suppressor / oncogene roles for this pass's seed gene set.
+# Used by scoring.composite to contextualize whether a disrupting variant is more
+# consistent with loss-of-function (tumor suppressor) or gain-of-function (oncogene)
+# mechanisms. Extend this table as more genes are added to configs/genes.seed.yaml.
+
+TP53:
+  role: tumor_suppressor
+  mechanism: "Loss-of-function mutations (esp. DNA-binding domain, e.g. R175H, R248Q, R273H) disable p53's role as guardian of the genome."
+  pathway: "DNA damage response / apoptosis"
+
+KRAS:
+  role: oncogene
+  mechanism: "Gain-of-function mutations (esp. G12, G13, Q61) lock KRAS in its active GTP-bound state, driving constitutive proliferative signaling."
+  pathway: "RAS/MAPK signaling"
+
+EGFR:
+  role: oncogene
+  mechanism: "Activating mutations (esp. exon 19 deletions, L858R) or amplification drive constitutive receptor tyrosine kinase signaling."
+  pathway: "RTK/RAS/PI3K signaling"
+
+BRCA1:
+  role: tumor_suppressor
+  mechanism: "Loss-of-function mutations impair homologous recombination DNA repair."
+  pathway: "DNA damage repair (homologous recombination)"
+
+BRCA2:
+  role: tumor_suppressor
+  mechanism: "Loss-of-function mutations impair homologous recombination DNA repair, similarly to BRCA1."
+  pathway: "DNA damage repair (homologous recombination)"

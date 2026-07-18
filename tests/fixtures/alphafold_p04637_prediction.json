@@ -1,0 +1,14 @@
+[
+  {
+    "entryId": "AF-P04637-F1",
+    "gene": "TP53",
+    "uniprotAccession": "P04637",
+    "uniprotStart": 1,
+    "uniprotEnd": 393,
+    "cifUrl": "https://alphafold.ebi.ac.uk/files/AF-P04637-F1-model_v4.cif",
+    "pdbUrl": "https://alphafold.ebi.ac.uk/files/AF-P04637-F1-model_v4.pdb",
+    "globalMetricValue": 82.5,
+    "modelCreatedDate": "2022-06-01",
+    "latestVersion": 4
+  }
+]

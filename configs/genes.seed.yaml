@@ -1,0 +1,8 @@
+# Default entity list for `cancer-research run` when no --genes flag is given.
+# Well-known pan-cancer driver genes, used as the worked example for this pass.
+genes:
+  - TP53
+  - KRAS
+  - EGFR
+  - BRCA1
+  - BRCA2

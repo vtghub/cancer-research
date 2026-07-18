@@ -1,0 +1,15 @@
+{
+  "data": {
+    "target": {
+      "id": "ENSG00000141510",
+      "approvedSymbol": "TP53",
+      "associatedDiseases": {
+        "count": 2,
+        "rows": [
+          {"disease": {"id": "EFO_0000616", "name": "neoplasm"}, "score": 0.91},
+          {"disease": {"id": "EFO_0000311", "name": "cardiovascular disease"}, "score": 0.20}
+        ]
+      }
+    }
+  }
+}

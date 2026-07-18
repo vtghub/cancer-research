@@ -1,0 +1,9 @@
+{
+  "data": {
+    "search": {
+      "hits": [
+        {"id": "ENSG00000141510", "name": "TP53", "entity": "target"}
+      ]
+    }
+  }
+}

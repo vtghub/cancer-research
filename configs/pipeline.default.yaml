@@ -1,0 +1,18 @@
+# Config-driven pipeline composition: swap components by editing this file, not code.
+connectors:
+  - clinvar
+  - ensembl
+  - uniprot
+  - alphafold
+  - open_targets
+extractors:
+  - clinical_significance
+  - alphafold_structural
+  - association_strength
+scorers:
+  - composite
+reporters:
+  - json
+  - markdown
+hooks:
+  - logging

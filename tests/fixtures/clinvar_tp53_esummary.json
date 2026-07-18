@@ -1,0 +1,24 @@
+{
+  "header": {"type": "esummary", "version": "0.3"},
+  "result": {
+    "uids": ["12345"],
+    "12345": {
+      "uid": "12345",
+      "obj_type": "single nucleotide variant",
+      "accession": "VCV000012345",
+      "title": "NM_000546.6(TP53):c.524G>A (p.Arg175His)",
+      "gene_sort": "TP53",
+      "germline_classification": {
+        "description": "Pathogenic",
+        "review_status": "criteria provided, multiple submitters, no conflicts"
+      },
+      "variation_set": [
+        {
+          "variation_name": "NM_000546.6(TP53):c.524G>A (p.Arg175His)",
+          "cdna_change": "c.524G>A",
+          "aa_change": "p.Arg175His"
+        }
+      ]
+    }
+  }
+}
