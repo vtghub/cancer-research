@@ -39,13 +39,18 @@ API directly (cached to disk under `.cache/`, never committed).
   URL+params, so repeated runs and the test suite never depend on live network
   availability.
 
-## Known sandbox limitation encountered during this build
+## Live verification
 
 The development sandbox this pass was built in blocks outbound HTTPS to these APIs
 (only package registries and a small allowlist are reachable), so live end-to-end
-verification (`cancer-research run --genes ...` against real APIs) could not be
-performed in this environment. Connectors were built against documented API schemas
-and validated with realistic mocked fixtures (`tests/fixtures/`) rather than
-live-captured responses. **Run the live smoke test in an environment with open
-network access** before relying on this pass's output -- see `MEMORY.md` for
-details and the exact command.
+verification could not be performed directly in that environment. Connectors were
+built against documented API schemas and validated with realistic mocked fixtures
+(`tests/fixtures/`) rather than live-captured responses.
+
+Live verification instead runs on GitHub Actions, whose hosted runners have normal
+internet access: `.github/workflows/live-verification.yml` runs
+`tests/integration/test_live_smoke.py` (`@pytest.mark.live`, excluded from the
+default `pytest` run) against the real APIs, triggerable manually
+(`workflow_dispatch`) or on a weekly schedule to catch upstream schema drift. See
+`MEMORY.md` for the discovery details and open follow-ups (e.g. adding a
+multi-fragment BRCA2 live case).

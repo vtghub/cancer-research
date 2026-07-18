@@ -79,23 +79,25 @@ rewrite history.
   `uv run cancer-research run --genes TP53,KRAS,EGFR,BRCA1,BRCA2 --verbose`
   and diff actual response shapes against `tests/fixtures/*.json`, fixing any
   schema drift found.
-- **mcp-native-core binary**: functions correctly for real MCP usage (verified via
-  a persistent named-pipe test: `initialize` and `tools/list` both return correctly
-  while stdin stays open). However, it **panics** (`JoinHandle polled after
-  completion` in the stdout writer task) if stdin reaches EOF while a response is
-  still being flushed — reproducible with `binary < file.jsonl > out.jsonl`. This
-  is a real bug in the sibling `mcp-native-core` repo's shutdown path, not touched
-  in this pass (out of scope per the plan — no source changes there). Likely
-  low-impact for interactive Claude Code sessions (which typically kill the
-  process rather than closing stdin and waiting), but worth a fix upstream at some
-  point. Flagged to the user rather than patched unprompted.
+- **mcp-native-core binary**: ~~panics on stdin EOF while a response is still
+  flushing~~ **FIXED (2026-07-18)** — merged upstream via PR #11 ("Fix response
+  loss on stdin EOF during in-flight requests", commit `3bfed1b`): `main()` was
+  returning as soon as `read_line` hit EOF, dropping the Tokio runtime and
+  cancelling in-flight request-handling/writer tasks before they flushed. Fixed by
+  tracking in-flight tasks in a `JoinSet`, draining them, then closing the writer
+  channel and awaiting the writer task before returning from `main`. Pulled into
+  this repo's `mcp-native-core` checkout (fast-forwarded onto `develop`, which
+  already had it merged), rebuilt, and re-verified with the exact same
+  `binary < file.jsonl > out.jsonl` reproduction that used to panic — now returns
+  both responses cleanly with no stderr output.
 
 ## Open Questions
 
 - [ ] BRCA2 (and any other >2700 aa protein) multi-fragment AlphaFold stitching
   logic in `features/structural.py` has not been verified against a real
   multi-fragment API response — only single-fragment (TP53) has a captured-shape
-  fixture. Verify once live network access is available.
+  fixture. `tests/integration/test_live_smoke.py` only exercises TP53; a
+  BRCA2-specific live case would need to be added to actually cover this path.
 - [ ] Open Targets keyword-based cancer filtering may need to become an EFO/MONDO
   ID allowlist if false positives/negatives show up in real usage.
 - [ ] `data/gene_roles.yaml` is a hand-curated table for only the 5 seed genes;
@@ -103,11 +105,13 @@ rewrite history.
 
 ## Next Steps
 
-- [ ] Run the live smoke test in an environment with open network access; fix any
-  schema drift discovered against the reconstructed fixtures.
+- [ ] Watch the first scheduled/manual run of `.github/workflows/live-verification.yml`
+  and fix any schema drift it surfaces against the reconstructed fixtures in
+  `tests/fixtures/`.
+- [ ] Add a BRCA2 (multi-fragment) case to `tests/integration/test_live_smoke.py`
+  once the single-fragment path has been confirmed live at least once.
 - [ ] Phase 2: PubTator3 connector + `literature_signal` feature, cancer-type-specific
   scoring weight profiles.
-- [ ] Consider reporting the mcp-native-core stdin-EOF panic upstream.
 
 ## Session Index
 
@@ -118,3 +122,11 @@ rewrite history.
   MCP wiring (verified working via named-pipe JSON-RPC test), and
   `docs/{ARCHITECTURE,DATA_SOURCES,ROADMAP}.md`. Live end-to-end verification
   blocked by sandbox network policy — see Data Source Quirks above.
+- 2026-07-18 (live-verification follow-up): Pulled the upstream mcp-native-core
+  stdin-EOF fix (see Data Source Quirks) into this repo's sibling checkout,
+  rebuilt, and re-verified. Added `tests/integration/test_live_smoke.py` (6 tests,
+  `@pytest.mark.live`, excluded from default runs) and
+  `.github/workflows/live-verification.yml` (manual `workflow_dispatch` + weekly
+  schedule) to run real-API verification on GitHub-hosted runners, which have
+  normal internet access unlike this dev sandbox — this is the actual resolution
+  path for the live-verification gap noted above, rather than a manual local run.

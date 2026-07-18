@@ -1,0 +1,40 @@
+name: Live API Verification
+
+# Runs the pytest.mark.live smoke tests (tests/integration/test_live_smoke.py)
+# against the real free APIs this project depends on (ClinVar, Ensembl, UniProt,
+# AlphaFold DB, Open Targets). Deliberately NOT run on every push/PR -- these hit
+# live third-party services and would make ordinary CI flaky/rate-limit-prone.
+# Instead: manually triggerable any time, plus a weekly schedule to catch upstream
+# API schema drift that the mocked fixture-based tests (ci.yml) can't detect.
+#
+# GitHub-hosted runners have normal internet access, unlike the sandbox this
+# project was originally built in (see MEMORY.md) -- this workflow is how live
+# behavior actually gets confirmed.
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "0 6 * * 1" # Monday 06:00 UTC
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Run live smoke tests against real APIs
+        env:
+          CANCER_RESEARCH_CONTACT_EMAIL: ${{ vars.CANCER_RESEARCH_CONTACT_EMAIL || 'ci@example.com' }}
+          CANCER_RESEARCH_NCBI_API_KEY: ${{ secrets.CANCER_RESEARCH_NCBI_API_KEY }}
+        run: uv run pytest -m live -v tests/integration

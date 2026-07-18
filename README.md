@@ -28,10 +28,11 @@ roadmap phases (`docs/ROADMAP.md`), and the interfaces here (`core/interfaces.py
 are designed so each plugs in later without reshaping the architecture.
 
 **Live network note**: this pass was built in a sandbox that blocks outbound calls
-to the APIs above, so the `run` command has not been exercised against live data end
-to end. It has been validated with realistic mocked fixtures (`tests/fixtures/`,
-`pytest`). Run `uv run cancer-research run --genes TP53,KRAS,EGFR,BRCA1,BRCA2` in an
-environment with open network access to confirm live behavior -- see `MEMORY.md`.
+to the APIs above, so the `run` command was validated with realistic mocked
+fixtures (`tests/fixtures/`, `pytest`) rather than live data directly in that
+environment. Live verification runs instead via
+`.github/workflows/live-verification.yml` on GitHub's hosted runners (which have
+normal internet access) -- see `docs/DATA_SOURCES.md` and `MEMORY.md`.
 
 ## Development
 
