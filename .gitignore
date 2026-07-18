@@ -14,3 +14,5 @@ htmlcov/
 !tests/fixtures/*.pdb
 uv.lock.tmp
 .DS_Store
+.env
+

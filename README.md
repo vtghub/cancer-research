@@ -8,7 +8,7 @@ Built for plug-and-play extensibility -- new data sources, features, and scoring
 strategies register into the system without modifying core code. See
 `docs/ARCHITECTURE.md` for the full design and `docs/ROADMAP.md` for what's next.
 
-## Quickstart
+## Quickstart (CLI)
 
 ```bash
 uv sync --extra dev
@@ -16,6 +16,25 @@ uv run cancer-research list-plugins
 uv run cancer-research run --genes TP53,KRAS,EGFR,BRCA1,BRCA2
 uv run pytest
 ```
+
+## Quickstart (multi-user web app)
+
+Requires Postgres and Redis (either running locally, or via `docker compose up`
+for the full stack including the frontend).
+
+```bash
+cp .env.example .env               # adjust CANCER_RESEARCH_JWT_SECRET_KEY etc.
+uv sync --extra dev
+uv run alembic upgrade head
+uv run uvicorn cancer_research.api.main:app --reload &
+uv run celery -A cancer_research.api.tasks worker --loglevel=info &
+cd frontend && npm install && npm run dev
+```
+
+Then open http://localhost:5173, register an account, and submit a gene list --
+each user only ever sees their own runs. See `docs/ARCHITECTURE.md` ("Web API &
+Frontend" section) for how the pieces fit together, and `docker-compose.yml` for a
+one-command deployment (`docker compose up`).
 
 ## What this is (and isn't) yet
 

@@ -42,3 +42,16 @@ as a sibling directory) -- if it's missing/stale in your environment, rebuild wi
 - **Update `MEMORY.md`** in the same commit as any change to connectors, scoring
   weights, or architecture -- it's a running dev log, not documentation to write
   once and forget.
+- **`src/cancer_research/api/` (web backend)**: routers stay thin -- they call
+  `core.builder.build_pipeline()`/`Pipeline.run()` exactly like `cli.py` does,
+  never reimplement pipeline logic. Every `Run`-scoped endpoint must filter by
+  `current_user` and 404 (not 403) on a run that exists but isn't the caller's --
+  that's the multi-user isolation guarantee, and it's covered by
+  `tests/api/test_runs.py::test_run_isolation_between_users`; don't weaken it.
+  Backend tests use SQLite + `celery_app.conf.task_always_eager=True`
+  (`tests/api/conftest.py`) so they never need a real Postgres/Redis -- keep new
+  API tests on that same pattern.
+- **Always deliver plan documents for download.** When a plan-mode plan is written
+  or updated (`/root/.claude/plans/*.md`), send it to the user via `SendUserFile`
+  once it's approved (or on request) rather than leaving it only at that path --
+  the user wants a local copy every time, not just when they ask.

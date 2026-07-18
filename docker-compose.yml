@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cancer_research
+      POSTGRES_PASSWORD: cancer_research
+      POSTGRES_DB: cancer_research
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cancer_research"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      CANCER_RESEARCH_DATABASE_URL: postgresql+psycopg://cancer_research:cancer_research@db:5432/cancer_research
+      CANCER_RESEARCH_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "8000:8000"
+    command: sh -c "alembic upgrade head && uvicorn cancer_research.api.main:app --host 0.0.0.0 --port 8000"
+
+  worker:
+    build: .
+    env_file: .env
+    environment:
+      CANCER_RESEARCH_DATABASE_URL: postgresql+psycopg://cancer_research:cancer_research@db:5432/cancer_research
+      CANCER_RESEARCH_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: celery -A cancer_research.api.tasks worker --loglevel=info
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
+volumes:
+  db_data:

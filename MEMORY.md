@@ -42,6 +42,45 @@ rewrite history.
   respective registries — so they can't be silently selected via
   `configs/pipeline.default.yaml` and fail at pipeline run-time. They'll be
   registered once real implementations land (Phase 3/4).
+- 2026-07-18: **Multi-user FastAPI + React web app added** (user-requested,
+  separate from the CLI-only pass above). Confirmed via user Q&A: PostgreSQL (not
+  SQLite) for "production multi-user" grade; Celery+Redis (not in-process
+  background tasks) since each run makes 5 sequential live API calls per gene;
+  React+Vite+TypeScript SPA (not server-rendered); httpOnly session cookie (not a
+  client-held Bearer token). See `docs/ARCHITECTURE.md` "Web API & Frontend"
+  section for the resulting design.
+- 2026-07-18: `Run.results` stores the serialized `PipelineResult` as one JSON
+  blob per run (SQLAlchemy generic `JSON`, not Postgres `JSONB`, so the same
+  models work against SQLite in tests) rather than normalizing scores into
+  per-row tables — simplest thing that supports "view my past runs". Revisit if
+  cross-run score querying (e.g. "show me every run where TP53 scored >0.7")
+  becomes a real requirement.
+- 2026-07-18: **Dropped `passlib` for password hashing, call `bcrypt` directly.**
+  `passlib[bcrypt]==1.7.4`'s `CryptContext` is incompatible with `bcrypt>=4.1`:
+  its bundled backend-detection self-test hashes a long internal string that
+  trips bcrypt's now-strict 72-byte limit (`ValueError: password cannot be longer
+  than 72 bytes`), and it also fails to read `bcrypt.__about__.__version__`
+  (removed in modern bcrypt). `passlib` hasn't had a release since 2020 and this
+  incompatibility is a known, unresolved ecosystem issue — calling `bcrypt.hashpw`/
+  `bcrypt.checkpw` directly (`api/security.py`) sidesteps it entirely.
+  `schemas.UserCreate.password` is capped at 72 chars to match bcrypt's real
+  limit, so a too-long password 422s at the API boundary instead of 500ing at
+  hash time.
+- 2026-07-18: `Run.created_at`/`User.created_at` use a Python-side
+  `default=lambda: datetime.now(UTC)` rather than `server_default=func.now()`.
+  SQLite's `CURRENT_TIMESTAMP` (what `func.now()` maps to there) only has
+  second resolution, so two rows created within the same second tied on
+  `created_at` and made `ORDER BY created_at DESC` non-deterministic in tests
+  (`test_list_runs_orders_newest_first` flaked on this before the fix). Postgres
+  itself has microsecond resolution, so this was purely a SQLite-testing
+  artifact, but the Python-side default fixes it uniformly on both.
+- 2026-07-18: The create-run endpoint returns the `Run` row **as of creation**
+  (`status="pending"`), not post-task state — even under Celery's eager-test mode,
+  the task writes through a separate DB session, so the in-memory ORM object the
+  endpoint already fetched doesn't reflect it. This is the *correct* contract for
+  an async job API (real workers process asynchronously; polling
+  `GET /api/runs/{id}` is how the client observes completion), not a bug — an
+  early test wrongly assumed otherwise and was corrected rather than the endpoint.
 
 ## Data Source Quirks & Rate Limits
 
@@ -112,6 +151,28 @@ rewrite history.
   once the single-fragment path has been confirmed live at least once.
 - [ ] Phase 2: PubTator3 connector + `literature_signal` feature, cancer-type-specific
   scoring weight profiles.
+- [ ] The web app has no email verification and no password reset flow (no free
+  SMTP infra assumed) -- fine for a self-hosted tool, but note before exposing it
+  publicly.
+- [ ] No refresh-token rotation -- the session cookie is a single 7-day JWT.
+  Acceptable for this pass; a real hardening pass would add refresh tokens with
+  shorter-lived access tokens.
+- [ ] `docker compose config` was validated for syntax; the actual containers have
+  not been run end-to-end in this sandbox (no Docker daemon here -- see below).
+  Run `docker compose up` in a Docker-capable environment to confirm the full
+  containerized stack (nginx proxy, migrations-on-boot, etc.) before relying on it.
+
+## Environment Notes
+
+- This sandbox has no running Docker daemon (`docker info` fails to connect to
+  the socket), but has `postgresql-16` and `redis-server` installed natively and
+  Node 22/npm available. The web app's full backend (FastAPI + real Postgres +
+  real Redis + Celery worker) and frontend (Vite dev server, and a production
+  `npm run build`) were both verified this way -- including a real headless-browser
+  (Playwright) run through register -> submit a run -> poll to completion -> view
+  results, and a curl-driven cross-user isolation check -- but the Docker Compose
+  deployment path itself (`docker compose up`) has only been syntax-validated
+  (`docker compose config`), not actually run, since the daemon isn't available here.
 
 ## Session Index
 
@@ -130,3 +191,16 @@ rewrite history.
   schedule) to run real-API verification on GitHub-hosted runners, which have
   normal internet access unlike this dev sandbox — this is the actual resolution
   path for the live-verification gap noted above, rather than a manual local run.
+- 2026-07-18 (multi-user web app): Added `src/cancer_research/api/` (FastAPI +
+  PostgreSQL + Celery/Redis + JWT-in-httpOnly-cookie auth), Alembic migrations,
+  16 new API tests (SQLite + eager Celery, no real infra needed), and a
+  `frontend/` React+Vite+TypeScript SPA (TanStack Query polling, react-router,
+  Tailwind). Fixed a real passlib/bcrypt incompatibility found along the way
+  (see Decisions Log) by dropping passlib. Verified end-to-end in this sandbox
+  without Docker: real local Postgres 16 + Redis + Celery worker + uvicorn,
+  curl-driven auth/run/isolation checks, and a full Playwright browser run
+  (register -> submit -> poll to completion -> view scores + rendered report).
+  Added `docker-compose.yml`/`Dockerfile`s for real deployment (syntax-validated
+  only, not run -- no Docker daemon in this sandbox, see Environment Notes) and a
+  `frontend` job in CI. `docs/ARCHITECTURE.md` gained a "Web API & Frontend"
+  section; `CLAUDE.md` gained api/-specific conventions.

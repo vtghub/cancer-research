@@ -93,3 +93,45 @@ the average, not treated as zero. Gene role (tumor suppressor vs. oncogene, from
 
 See `CLAUDE.md`. `.mcp.json` registers the sibling `mcp-native-core` binary as a
 development-time MCP server; it is never imported or called by the pipeline itself.
+
+## Web API & Frontend
+
+A multi-user web app wraps the pipeline for interactive use, without changing the
+pipeline itself -- `api/tasks.py`'s Celery task calls `core.builder.build_pipeline()`
+exactly as `cli.py` does.
+
+**Backend** (`src/cancer_research/api/`): FastAPI + PostgreSQL (via SQLAlchemy 2.0's
+`psycopg` dialect, which supports both sync and async against the same URL) + Celery/Redis.
+
+- `models_db.py`: `User` and `Run` (one row per submitted analysis, `user_id`-scoped).
+  `Run.results` stores the serialized `PipelineResult` as one JSON blob rather than
+  normalizing into per-score tables -- simplest thing that supports "view my past
+  runs"; revisit if cross-run score querying is ever needed.
+- `routers/runs.py`: `POST /api/runs` creates a `Run` (`status=pending`) and enqueues
+  `run_pipeline_task.delay(run_id)` -- returns immediately without waiting on the 5
+  live API calls per gene. Every read (`GET /api/runs/{id}`, list, report) is scoped
+  to `current_user`; a run that exists but isn't yours 404s rather than 403s, so its
+  existence isn't leaked. This isolation is the core multi-user guarantee, covered by
+  `tests/api/test_runs.py::test_run_isolation_between_users`.
+- `api/tasks.py`: the Celery task that actually runs the pipeline, off the
+  request-handling path. Runs asynchronously against a real worker in production;
+  `tests/api/conftest.py` sets `task_always_eager=True` so it runs synchronously
+  in-process during tests (no Redis needed there).
+- Auth (`security.py`): bcrypt password hashing (direct `bcrypt` calls, not
+  `passlib` -- see MEMORY.md for why), JWT in an httpOnly cookie set on
+  login/register. No email verification/SMTP -- self-registration with immediate
+  login, a pragmatic default for a self-hosted tool.
+- Migrations: Alembic (`alembic/`), one initial revision creating `users` + `runs`.
+
+**Frontend** (`frontend/`): React + Vite + TypeScript SPA, TanStack Query for data
+fetching (with `refetchInterval` polling a run until it reaches a terminal status --
+how the UI "watches" a Celery job without WebSockets), react-router-dom for routing,
+Tailwind for styling. The Vite dev server proxies `/api` to the backend
+(`vite.config.ts`) so the session cookie stays same-origin; the production nginx
+container (`frontend/Dockerfile`, `frontend/nginx.conf`) does the same.
+
+**Deployment**: `docker-compose.yml` runs `db` (Postgres), `redis`, `api` (uvicorn,
+runs `alembic upgrade head` on start), `worker` (Celery), and `frontend` (nginx
+serving the built SPA). One root `Dockerfile` serves both `api` and `worker` --
+only the command differs.
+
