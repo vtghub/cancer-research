@@ -157,22 +157,37 @@ rewrite history.
 - [ ] No refresh-token rotation -- the session cookie is a single 7-day JWT.
   Acceptable for this pass; a real hardening pass would add refresh tokens with
   shorter-lived access tokens.
-- [ ] `docker compose config` was validated for syntax; the actual containers have
-  not been run end-to-end in this sandbox (no Docker daemon here -- see below).
-  Run `docker compose up` in a Docker-capable environment to confirm the full
-  containerized stack (nginx proxy, migrations-on-boot, etc.) before relying on it.
+- [ ] `docker compose up`/`build` could not be run in this sandbox at all -- its
+  egress policy blocks Docker Hub's image CDN outright (see Environment Notes).
+  Run it in a normal Docker-capable environment (a dev laptop, a CI runner with
+  registry access) to confirm the full containerized stack (nginx proxy,
+  migrations-on-boot, etc.) before relying on it -- `docker compose config` is
+  the only check that has actually run here.
 
 ## Environment Notes
 
-- This sandbox has no running Docker daemon (`docker info` fails to connect to
-  the socket), but has `postgresql-16` and `redis-server` installed natively and
-  Node 22/npm available. The web app's full backend (FastAPI + real Postgres +
-  real Redis + Celery worker) and frontend (Vite dev server, and a production
-  `npm run build`) were both verified this way -- including a real headless-browser
-  (Playwright) run through register -> submit a run -> poll to completion -> view
-  results, and a curl-driven cross-user isolation check -- but the Docker Compose
-  deployment path itself (`docker compose up`) has only been syntax-validated
-  (`docker compose config`), not actually run, since the daemon isn't available here.
+- This sandbox's Docker **daemon** can actually be started (`dockerd &`,
+  undocumented but works -- it's just not started by default), and
+  `docker compose config` validates the compose file syntactically. But
+  `docker compose build`/`up` cannot pull any base image: every layer pull from
+  `docker.io` (via `production.cloudfront.docker.com`, Docker Hub's blob CDN)
+  gets a **403 from this session's own egress proxy** (`connect_rejected`,
+  confirmed via `/__agentproxy/status` and reproduced with a plain
+  `docker pull hello-world`) -- an organization policy denial, not a bug in this
+  project's Dockerfiles/compose file, and per the proxy's own guidance such
+  denials should be reported rather than retried or routed around. Practical
+  effect: this sandbox can validate compose *syntax* but can never actually run
+  the containerized stack; do the real `docker compose up` smoke test in an
+  environment with normal Docker Hub access.
+- Separately, this sandbox has `postgresql-16` and `redis-server` installed
+  natively and Node 22/npm available. The web app's full backend (FastAPI + real
+  Postgres + real Redis + Celery worker) and frontend (Vite dev server, and a
+  production `npm run build`) were both verified this way instead -- including a
+  real headless-browser (Playwright) run through register -> submit a run ->
+  poll to completion -> view results, and a curl-driven cross-user isolation
+  check -- but the Docker Compose deployment path itself (`docker compose up`)
+  has only been syntax-validated (`docker compose config`), not actually run,
+  since the egress policy blocks Docker Hub image pulls entirely (see above).
 
 ## Session Index
 
@@ -201,6 +216,18 @@ rewrite history.
   curl-driven auth/run/isolation checks, and a full Playwright browser run
   (register -> submit -> poll to completion -> view scores + rendered report).
   Added `docker-compose.yml`/`Dockerfile`s for real deployment (syntax-validated
-  only, not run -- no Docker daemon in this sandbox, see Environment Notes) and a
+  only, not run in this sandbox at the time -- see Environment Notes) and a
   `frontend` job in CI. `docs/ARCHITECTURE.md` gained a "Web API & Frontend"
   section; `CLAUDE.md` gained api/-specific conventions.
+- 2026-07-19 (docker compose attempt): Tried `docker compose up` as requested.
+  Discovered the Docker daemon actually *can* be started here (`dockerd &`) --
+  the earlier "no Docker daemon" note was about it not running by default, not
+  about it being unable to run. But `docker compose build` failed immediately:
+  every base image pull (`python:3.12-slim`, `node:22-alpine`, `postgres:16-alpine`,
+  `redis:7-alpine`, `nginx:alpine`) 403s from this session's own egress proxy on
+  `production.cloudfront.docker.com` (Docker Hub's blob CDN) -- confirmed as a
+  policy denial via `/__agentproxy/status`, and reproduced with a plain
+  `docker pull hello-world`. Per the proxy's own guidance, policy denials get
+  reported, not retried/routed around -- stopped there, tore the daemon back
+  down, and restored the native Postgres/Redis/uvicorn/Celery/Vite stack so the
+  app stayed demoable. See Environment Notes for the corrected, fuller picture.
